@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, BookOpen, CheckSquare, Compass, Sparkles, CalendarDays, BarChart3, RefreshCw } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, CheckSquare, Compass, Sparkles, CalendarDays, BarChart3, RefreshCw, Pause, Play } from "lucide-react";
 import { api } from "@/lib/api";
 import { Shell } from "@/components/layout/Shell";
 import { HomeDashboard } from "@/features/home/HomeDashboard";
@@ -29,6 +29,7 @@ export function ProductExperience() {
 function Landing() {
   const reduced = useReducedMotion();
   const [view, setView] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const demo = async () => {
@@ -50,11 +51,12 @@ function Landing() {
       </motion.div>
       <motion.div {...reveal} className={styles.heroVisual}>
         <div className={styles.visualLabel}><span>01 / THE ORBIT SYSTEM</span><span>PRODUCT PREVIEW</span></div>
-        <div className={styles.radar} aria-hidden="true"><svg viewBox="0 0 560 480" fill="none"><defs><radialGradient id="planet"><stop stopColor="#d6ffe8"/><stop offset=".3" stopColor="#6dc9aa"/><stop offset="1" stopColor="#12382f"/></radialGradient><radialGradient id="halo"><stop stopColor="#89e0bc" stopOpacity=".18"/><stop offset="1" stopColor="#89e0bc" stopOpacity="0"/></radialGradient></defs><circle cx="280" cy="240" r="200" fill="url(#halo)"/><g stroke="#52776c" strokeOpacity=".55"><circle cx="280" cy="240" r="86"/><circle cx="280" cy="240" r="146" strokeDasharray="3 8"/><circle cx="280" cy="240" r="208"/><ellipse cx="280" cy="240" rx="250" ry="94" transform="rotate(-32 280 240)"/><ellipse cx="280" cy="240" rx="250" ry="94" transform="rotate(32 280 240)"/></g><g stroke="#a7f3d0" strokeOpacity=".5" strokeDasharray="4 6"><path d="M280 240L100 140M280 240L450 130M280 240L430 365M280 240L115 360"/></g><circle cx="280" cy="240" r="52" fill="url(#planet)"/><ellipse cx="280" cy="240" rx="77" ry="22" transform="rotate(-32 280 240)" stroke="#c8ffe8" strokeWidth="2"/><g fill="#a7f3d0"><circle cx="100" cy="140" r="6"/><circle cx="450" cy="130" r="6"/><circle cx="430" cy="365" r="6"/><circle cx="115" cy="360" r="6"/></g><g className={styles.orbitMotion}><circle cx="280" cy="32" r="5" fill="#e1fff0"/><circle cx="488" cy="240" r="3" fill="#a7f3d0"/></g></svg></div>
+        <div className={styles.radar} aria-hidden="true"><svg viewBox="0 0 560 480" fill="none"><defs><radialGradient id="planet"><stop stopColor="#d6ffe8"/><stop offset=".3" stopColor="#6dc9aa"/><stop offset="1" stopColor="#12382f"/></radialGradient><radialGradient id="halo"><stop stopColor="#89e0bc" stopOpacity=".18"/><stop offset="1" stopColor="#89e0bc" stopOpacity="0"/></radialGradient></defs><circle cx="280" cy="240" r="200" fill="url(#halo)"/><g stroke="#52776c" strokeOpacity=".55"><circle cx="280" cy="240" r="86"/><circle cx="280" cy="240" r="146" strokeDasharray="3 8"/><circle cx="280" cy="240" r="208"/><ellipse cx="280" cy="240" rx="250" ry="94" transform="rotate(-32 280 240)"/><ellipse cx="280" cy="240" rx="250" ry="94" transform="rotate(32 280 240)"/></g><g stroke="#a7f3d0" strokeOpacity=".5" strokeDasharray="4 6"><path d="M280 240L100 140M280 240L450 130M280 240L430 365M280 240L115 360"/></g><circle cx="280" cy="240" r="52" fill="url(#planet)"/><ellipse cx="280" cy="240" rx="77" ry="22" transform="rotate(-32 280 240)" stroke="#c8ffe8" strokeWidth="2"/><g fill="#a7f3d0"><circle cx="100" cy="140" r="6"/><circle cx="450" cy="130" r="6"/><circle cx="430" cy="365" r="6"/><circle cx="115" cy="360" r="6"/></g><g className={paused ? styles.orbitMotion + " " + styles.orbitPaused : styles.orbitMotion}><circle cx="280" cy="32" r="5" fill="#e1fff0"/><circle cx="488" cy="240" r="3" fill="#a7f3d0"/></g></svg></div>
         <div className={styles.nodeOne}><BookOpen size={19}/><span><b>Research</b><small>Knowledge</small></span></div>
         <div className={styles.nodeTwo}><CheckSquare size={19}/><span><b>Projects</b><small>Execution</small></span></div>
         <div className={styles.nodeThree}><Sparkles size={19}/><span><b>AI synthesis</b><small>Intelligence</small></span></div>
         <div className={styles.nodeFour}><CalendarDays size={19}/><span><b>Timeline</b><small>Planning</small></span></div>
+        <button type="button" className={styles.motionToggle} onClick={()=>setPaused(v=>!v)} aria-label={paused?"Resume orbital animation":"Pause orbital animation"}>{paused?<Play size={18}/>:<Pause size={18}/>}</button>
         <div className={styles.visualFooter}><span>CONNECTED BY DESIGN</span><span>FIG. 01 — SPATIAL GRAPH</span></div>
       </motion.div>
     </section>
