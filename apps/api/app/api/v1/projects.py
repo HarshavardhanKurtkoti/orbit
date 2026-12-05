@@ -86,9 +86,15 @@ async def update_project(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
+    await verify_workspace_access(project.workspace_id, current_user.id, db)
+
     update_data = project_in.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(project, field, value)
+
+    node_result = await db.execute(select(GraphNode).where(GraphNode.entity_id == project_id, GraphNode.entity_type == "project"))
+    for node in node_result.scalars().all():
+        node.metadata_json = {**(node.metadata_json or {}), "title": project.title, "status": project.status, "priority": project.priority, "progress": project.progress}
 
     await db.commit()
     await db.refresh(project)

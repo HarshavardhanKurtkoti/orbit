@@ -17,7 +17,6 @@ import {
   Layers,
 } from "lucide-react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
-import { api } from "@/lib/api";
 import { staggerContainer, staggerItem } from "@/motion";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -37,7 +36,8 @@ export function HomeDashboard() {
     isDataLoaded,
     isSyncing,
     loadWorkspaceData,
-    updateTaskOptimistic,
+    saveEntity,
+    pendingEntities,
     setSelectedEntity,
     setAiModalOpen,
   } = useWorkspaceStore();
@@ -48,19 +48,12 @@ export function HomeDashboard() {
     }
   }, [currentWorkspace?.id, isDataLoaded, isSyncing, loadWorkspaceData]);
 
+  const [taskError, setTaskError] = React.useState("");
   const toggleTask = async (task: any, e: React.MouseEvent) => {
     e.stopPropagation();
-    const newStatus = task.status === "done" ? "todo" : "done";
-
-    // Instant optimistic update (Doherty threshold < 100ms)
-    updateTaskOptimistic(task.id, { status: newStatus });
-
-    try {
-      await api.updateTask(task.id, { status: newStatus });
-    } catch {
-      // Rollback on error
-      updateTaskOptimistic(task.id, { status: task.status });
-    }
+    setTaskError("");
+    try { await saveEntity("task", task.id, { status: task.status === "done" ? "todo" : "done" }); }
+    catch (err) { setTaskError(err instanceof Error ? err.message : "Unable to update task."); }
   };
 
   const completedCount = tasks.filter((t: any) => t.status === "done").length;
@@ -69,6 +62,7 @@ export function HomeDashboard() {
 
   return (
     <div className="h-full w-full overflow-y-auto px-4 py-6 md:p-8 space-y-6 max-w-7xl mx-auto">
+      {taskError && <p role="alert" className="text-sm text-rose-300">{taskError}</p>}
       {/* 1. EDITORIAL HERO SECTION */}
       <div className="border border-[#202e2b] bg-[#101918] rounded-xl p-6 md:p-8 relative overflow-hidden">
         {/* Subtle background coordinate grid */}
@@ -214,7 +208,7 @@ export function HomeDashboard() {
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <button
-                        onClick={(e) => toggleTask(task, e)}
+                        disabled={!!pendingEntities["task:"+task.id]} onClick={(e) => toggleTask(task, e)}
                         className={`text-[#6e807d] hover:text-[#34d399] transition-colors p-0.5 ${
                           isDone ? "text-[#34d399]" : ""
                         }`}

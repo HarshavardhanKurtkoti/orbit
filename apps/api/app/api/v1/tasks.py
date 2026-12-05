@@ -94,6 +94,11 @@ async def update_task(
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
+    project = (await db.execute(select(Project).where(Project.id == task.project_id))).scalar_one_or_none()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    await verify_workspace_access(project.workspace_id, current_user.id, db)
+
     update_data = task_in.model_dump(exclude_unset=True)
     if update_data.get("status") == "done" and not task.completed_at:
         task.completed_at = datetime.now(timezone.utc)
@@ -110,6 +115,7 @@ async def update_task(
         meta = dict(node.metadata_json or {})
         meta["status"] = task.status
         meta["title"] = task.title
+        meta["priority"] = task.priority
         node.metadata_json = meta
 
     await db.commit()
