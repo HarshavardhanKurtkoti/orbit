@@ -19,7 +19,7 @@ import { api } from "@/lib/api";
 import { GlassButton } from "@/components/ui/GlassButton";
 
 export function NotesView() {
-  const { currentWorkspace, notes: storeNotes, setNotes: setStoreNotes } = useWorkspaceStore();
+  const { currentWorkspace, notes: storeNotes, setNotes: setStoreNotes, saveEntity } = useWorkspaceStore();
   const [notes, setNotes] = useState<any[]>(storeNotes);
   const [selectedNote, setSelectedNote] = useState<any>(storeNotes[0] || null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -27,6 +27,7 @@ export function NotesView() {
   const [content, setContent] = useState(storeNotes[0]?.content || "");
   const [isSaved, setIsSaved] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     setNotes(storeNotes || []);
@@ -83,13 +84,13 @@ export function NotesView() {
         content: `# Untitled Knowledge Spec\n\nDocument your architectural decisions, data schemas, and systems design notes here...`,
         tags: ["architecture", "spec"],
       });
-      setNotes([created, ...notes]);
+      setStoreNotes([created, ...useWorkspaceStore.getState().notes]);
       setSelectedNote(created);
       setTitle(created.title);
       setContent(created.content);
       setIsSaved(true);
     } catch (err) {
-      console.error("Create note error:", err);
+      setSaveError(err instanceof Error ? err.message : "Unable to create note.");
     }
   };
 
@@ -97,15 +98,12 @@ export function NotesView() {
     if (!selectedNote) return;
     try {
       setIsSaving(true);
-      await api.updateNote(selectedNote.id, { title, content });
-      selectedNote.title = title;
-      selectedNote.content = content;
-      setNotes((prev) =>
-        prev.map((n) => (n.id === selectedNote.id ? { ...n, title, content } : n))
-      );
+      setSaveError("");
+      await saveEntity("note", selectedNote.id, { title, content });
+      setSelectedNote((prev: any) => prev?.id === selectedNote.id ? { ...prev, title, content } : prev);
       setIsSaved(true);
     } catch (err) {
-      console.error("Save note error:", err);
+      setSaveError(err instanceof Error ? err.message : "Unable to save note.");
     } finally {
       setIsSaving(false);
     }
@@ -253,6 +251,7 @@ export function NotesView() {
                 >
                   {isSaving ? "Saving..." : "Save"}
                 </GlassButton>
+                {saveError && <span role="alert" className="text-xs text-rose-300">{saveError}</span>}
               </div>
             </div>
 

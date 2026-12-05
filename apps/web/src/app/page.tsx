@@ -1,10 +1,5 @@
-import { Shell } from "@/components/layout/Shell";
-import { HomeDashboard } from "@/features/home/HomeDashboard";
+import { ProductExperience } from "@/components/marketing/ProductExperience";
 
 export default function Page() {
-  return (
-    <Shell activeTab="home">
-      <HomeDashboard />
-    </Shell>
-  );
+  return <ProductExperience />;
 }

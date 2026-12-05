@@ -569,6 +569,8 @@ class ApiClient {
 
         if (isGet) {
           this.responseCache.set(cacheKey, { timestamp: Date.now(), data: result });
+        } else {
+          this.responseCache.clear();
         }
         return result;
       } catch (err: any) {
@@ -879,18 +881,22 @@ class ApiClient {
 
   async updateProject(projectId: string, data: any) {
     try {
+      if (this.getToken() === "demo_spatial_jwt_token") throw new Error("Local demo");
       return await this.request<any>(`/projects/${projectId}`, {
         method: "PATCH",
         body: JSON.stringify(data),
       });
-    } catch {
+    } catch (error) {
+      if (this.getToken() !== "demo_spatial_jwt_token") throw error;
       const idx = this.localState.projects.findIndex((p: any) => p.id === projectId);
       if (idx !== -1) {
         this.localState.projects[idx] = { ...this.localState.projects[idx], ...data };
+        const node = this.localState.graph.nodes.find((n: any) => n.entity_id === projectId);
+        if (node) node.metadata = { ...node.metadata, ...data };
         this.saveLocal();
         return this.localState.projects[idx];
       }
-      return data;
+      throw new Error("Item not found in demo workspace.");
     }
   }
 
@@ -909,7 +915,8 @@ class ApiClient {
         method: "POST",
         body: JSON.stringify(data),
       });
-    } catch {
+    } catch (error) {
+      if (this.getToken() !== "demo_spatial_jwt_token") throw error;
       const newTask = {
         id: `task_${Date.now()}`,
         project_id: data.project_id || "proj_orbital",
@@ -942,11 +949,13 @@ class ApiClient {
 
   async updateTask(taskId: string, data: any) {
     try {
+      if (this.getToken() === "demo_spatial_jwt_token") throw new Error("Local demo");
       return await this.request<any>(`/tasks/${taskId}`, {
         method: "PATCH",
         body: JSON.stringify(data),
       });
-    } catch {
+    } catch (error) {
+      if (this.getToken() !== "demo_spatial_jwt_token") throw error;
       const idx = this.localState.tasks.findIndex((t: any) => t.id === taskId);
       if (idx !== -1) {
         this.localState.tasks[idx] = { ...this.localState.tasks[idx], ...data };
@@ -958,7 +967,7 @@ class ApiClient {
         this.saveLocal();
         return this.localState.tasks[idx];
       }
-      return data;
+      throw new Error("Item not found in demo workspace.");
     }
   }
 
@@ -977,7 +986,8 @@ class ApiClient {
         method: "POST",
         body: JSON.stringify(data),
       });
-    } catch {
+    } catch (error) {
+      if (this.getToken() !== "demo_spatial_jwt_token") throw error;
       const newNote = {
         id: `note_${Date.now()}`,
         workspace_id: data.workspace_id || "ws_prime",
@@ -1007,18 +1017,22 @@ class ApiClient {
 
   async updateNote(noteId: string, data: any) {
     try {
+      if (this.getToken() === "demo_spatial_jwt_token") throw new Error("Local demo");
       return await this.request<any>(`/notes/${noteId}`, {
         method: "PATCH",
         body: JSON.stringify(data),
       });
-    } catch {
+    } catch (error) {
+      if (this.getToken() !== "demo_spatial_jwt_token") throw error;
       const idx = this.localState.notes.findIndex((n: any) => n.id === noteId);
       if (idx !== -1) {
         this.localState.notes[idx] = { ...this.localState.notes[idx], ...data, updated_at: new Date().toISOString() };
+        const node = this.localState.graph.nodes.find((n: any) => n.entity_id === noteId);
+        if (node) node.metadata = { ...node.metadata, ...data };
         this.saveLocal();
         return this.localState.notes[idx];
       }
-      return data;
+      throw new Error("Item not found in demo workspace.");
     }
   }
 

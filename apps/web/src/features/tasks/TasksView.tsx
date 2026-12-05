@@ -26,6 +26,8 @@ export function TasksView() {
     projects: storeProjects,
     setTasks: setStoreTasks,
     setProjects: setStoreProjects,
+    saveEntity,
+    pendingEntities,
   } = useWorkspaceStore();
 
   const [tasks, setTasks] = useState<any[]>(storeTasks);
@@ -37,6 +39,8 @@ export function TasksView() {
   const [selectedPriority, setSelectedPriority] = useState<string>("medium");
   const [filterPriority, setFilterPriority] = useState<string>("all");
   const [isCreatingInLane, setIsCreatingInLane] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(storeTasks.length === 0);
 
   // Sync with store updates
@@ -85,9 +89,11 @@ export function TasksView() {
 
   const handleCreateTask = async (e?: React.FormEvent, laneStatus: string = "todo") => {
     if (e) e.preventDefault();
-    if (!newTaskTitle.trim()) return;
+    if (!newTaskTitle.trim() || creating) return;
 
-    const projId = selectedProjectId || (projects[0]?.id ?? "proj_orbital");
+    const projId = selectedProjectId || projects[0]?.id;
+    if (!projId) { setError("Choose a project before creating a task."); return; }
+    setCreating(true); setError("");
 
     try {
       const created = await api.createTask({
@@ -95,28 +101,25 @@ export function TasksView() {
         title: newTaskTitle.trim(),
         priority: selectedPriority,
         status: laneStatus,
-        due_date: "Upcoming",
+        due_date: null,
         tags: ["spatial"],
       });
-      setTasks([created, ...tasks]);
+      setStoreTasks([created, ...useWorkspaceStore.getState().tasks]);
       setNewTaskTitle("");
       setIsCreatingInLane(null);
     } catch (err) {
-      console.error("Create task error:", err);
+      setError(err instanceof Error ? err.message : "Unable to create task.");
+    } finally {
+      setCreating(false);
     }
   };
 
   const handleStatusChange = async (taskId: string, newStatus: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
 
-    // Optimistic UI Update (Doherty threshold)
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
-
-    try {
-      await api.updateTask(taskId, { status: newStatus });
-    } catch (err) {
-      console.error("Status update error:", err);
-    }
+    setError("");
+    try { await saveEntity("task", taskId, { status: newStatus }); }
+    catch (err) { setError(err instanceof Error ? err.message : "Unable to update task."); }
   };
 
   const projectMap = React.useMemo(() => {
@@ -139,6 +142,7 @@ export function TasksView() {
       label: "In Progress",
       accent: "bg-[#a7f3d0]",
     },
+    { id: "review", label: "In Review", accent: "bg-[#fbbf24]" },
     {
       id: "done",
       label: "Completed",
@@ -187,6 +191,7 @@ export function TasksView() {
         </div>
       </div>
 
+      {error && <p role="alert" className="rounded-lg border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-300">{error}</p>}
       {/* 2. QUICK TASK CREATION FORM */}
       <GlassPanel elevation="standard" className="p-3 bg-[#101918]">
         <form onSubmit={(e) => handleCreateTask(e, "todo")} className="flex flex-col sm:flex-row items-center gap-2.5">
@@ -226,6 +231,7 @@ export function TasksView() {
 
             <GlassButton
               type="submit"
+              disabled={creating || !selectedProjectId || !newTaskTitle.trim()}
               variant="primary"
               size="sm"
               icon={<Plus className="h-3.5 w-3.5" />}
@@ -237,7 +243,7 @@ export function TasksView() {
       </GlassPanel>
 
       {/* 3. KANBAN LANES */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-5">
         {columns.map((col) => {
           const colTasks = filteredTasks.filter((t) => t.status === col.id);
           return (
@@ -299,6 +305,7 @@ export function TasksView() {
                         </button>
                         <GlassButton
                           size="sm"
+                          disabled={creating || !selectedProjectId || !newTaskTitle.trim()}
                           variant="primary"
                           onClick={() => handleCreateTask(undefined, col.id)}
                         >
@@ -370,6 +377,8 @@ export function TasksView() {
                         {/* Title with checkbox */}
                         <div className="flex items-start gap-2">
                           <button
+                            disabled={!!pendingEntities["task:"+task.id]}
+                            aria-label={isDone?"Mark as to do":"Mark as completed"}
                             onClick={(e) =>
                               handleStatusChange(
                                 task.id,
@@ -406,6 +415,7 @@ export function TasksView() {
                           <div className="flex items-center gap-1">
                             {col.id !== "todo" && (
                               <button
+                                disabled={!!pendingEntities["task:"+task.id]}
                                 onClick={(e) => handleStatusChange(task.id, "todo", e)}
                                 className="px-1.5 py-0.2 rounded bg-[#15221e] hover:bg-[#1c2e29] text-[#9aaba8] hover:text-[#f1f5f4] transition-colors"
                               >
@@ -414,14 +424,17 @@ export function TasksView() {
                             )}
                             {col.id !== "in_progress" && (
                               <button
+                                disabled={!!pendingEntities["task:"+task.id]}
                                 onClick={(e) => handleStatusChange(task.id, "in_progress", e)}
                                 className="px-1.5 py-0.2 rounded bg-[#15221e] hover:bg-[#1c2e29] text-[#9aaba8] hover:text-[#a7f3d0] transition-colors"
                               >
                                 In Progress
                               </button>
                             )}
+                            {col.id !== "review" && <button disabled={!!pendingEntities["task:"+task.id]} onClick={(e)=>handleStatusChange(task.id,"review",e)} className="px-1.5 py-0.2 rounded bg-[#15221e] text-[#fbbf24]">Review</button>}
                             {col.id !== "done" && (
                               <button
+                                disabled={!!pendingEntities["task:"+task.id]}
                                 onClick={(e) => handleStatusChange(task.id, "done", e)}
                                 className="px-1.5 py-0.2 rounded bg-[#34d399]/10 hover:bg-[#34d399]/20 text-[#34d399] transition-colors"
                               >

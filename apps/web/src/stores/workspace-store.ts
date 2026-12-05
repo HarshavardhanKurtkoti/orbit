@@ -48,6 +48,8 @@ interface WorkspaceState {
   setAnalytics: (analytics: any) => void;
   setGraphData: (data: { nodes: any[]; edges: any[] }) => void;
   updateTaskOptimistic: (taskId: string, patch: any) => void;
+  saveEntity: (type: "task" | "project" | "note", id: string, patch: Record<string, unknown>) => Promise<void>;
+  pendingEntities: Record<string, boolean>;
   updateGraphPositions: (positions: Array<{ id: string; position_x: number; position_y: number }>) => void;
 
   // Async Background Data Fetchers (SWR Pattern)
@@ -82,6 +84,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   isDataLoaded: initialProjects.length > 0,
   isGraphLoaded: (initialGraph.nodes || []).length > 0,
   isSyncing: false,
+  pendingEntities: {},
 
   setCurrentWorkspace: (workspace) => {
     set({
@@ -129,7 +132,33 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   updateTaskOptimistic: (taskId, patch) => {
     set((state) => ({
       tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
+      selectedEntity: state.selectedEntity?.type === "task" && state.selectedEntity.id === taskId
+        ? { ...state.selectedEntity, data: { ...state.selectedEntity.data, ...patch } } : state.selectedEntity,
+      graphNodes: state.graphNodes.map(n => n.entity_type === "task" && n.entity_id === taskId
+        ? { ...n, metadata: { ...n.metadata, ...patch } } : n),
     }));
+  },
+
+  saveEntity: async (type, id, patch) => {
+    const key = type + ":" + id;
+    if (get().pendingEntities[key]) throw new Error("An update is already in progress.");
+    const collection = type === "task" ? "tasks" : type === "project" ? "projects" : "notes";
+    const workspaceId = get().currentWorkspace?.id;
+    set(state => ({ pendingEntities: { ...state.pendingEntities, [key]: true } }));
+    try {
+      const saved = await (type === "task" ? api.updateTask(id, patch) : type === "project" ? api.updateProject(id, patch) : api.updateNote(id, patch));
+      if (get().currentWorkspace?.id !== workspaceId) return;
+      const result = { ...patch, ...saved };
+      set(state => ({
+        [collection]: state[collection].map(item => item.id === id ? { ...item, ...result } : item),
+        selectedEntity: state.selectedEntity?.type === type && state.selectedEntity.id === id
+          ? { ...state.selectedEntity, data: { ...state.selectedEntity.data, ...result } } : state.selectedEntity,
+        graphNodes: state.graphNodes.map(n => n.entity_type === type && n.entity_id === id
+          ? { ...n, metadata: { ...n.metadata, ...result } } : n),
+      }));
+    } finally {
+      set(state => ({ pendingEntities: { ...state.pendingEntities, [key]: false } }));
+    }
   },
 
   updateGraphPositions: (positions) => {

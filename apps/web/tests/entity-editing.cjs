@@ -1,0 +1,48 @@
+// Runs the actual TypeScript API/store modules with mocked HTTP and browser storage.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const Module = require("node:module");
+const ts = require("typescript");
+const root = path.join(__dirname, "../src");
+const resolve = Module._resolveFilename;
+Module._resolveFilename = function (id, ...args) {
+  return resolve.call(this, id.startsWith("@/") ? path.join(root, id.slice(2)) : id, ...args);
+};
+require.extensions[".ts"] = (mod, filename) => mod._compile(ts.transpileModule(fs.readFileSync(filename,"utf8"), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,filename);
+const storage = new Map();
+global.window = {};
+global.localStorage = {getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+const {api} = require("../src/lib/api.ts");
+const {useWorkspaceStore:store} = require("../src/stores/workspace-store.ts");
+const patchRequest = (data, status=200) => new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
+(async()=>{
+  api.setTokens("real-token",null);
+  const task = {id:"task_test",title:"Original",status:"todo",priority:"medium"};
+  store.setState({currentWorkspace:{id:"ws_test"},tasks:[task],projects:[{id:"proj_test",status:"planned"}],notes:[{id:"note_test",title:"Old"}],graphNodes:[{entity_id:task.id,entity_type:"task",metadata:{title:task.title,status:task.status}}],selectedEntity:{id:task.id,type:"task",data:task}});
+  let request;
+  global.fetch=async (url,opts)=>{request={url,method:opts.method,body:JSON.parse(opts.body)};return patchRequest({...task,...request.body});};
+  await store.getState().saveEntity("task",task.id,{status:"in_progress",priority:"high",title:"Edited"});
+  assert.equal(request.url,"/api/v1/tasks/task_test");
+  assert.equal(request.method,"PATCH");
+  assert.equal(store.getState().tasks[0].status,"in_progress");
+  assert.equal(store.getState().selectedEntity.data.priority,"high");
+  assert.equal(store.getState().graphNodes[0].metadata.title,"Edited");
+  global.fetch=async()=>patchRequest({detail:"Access denied"},403);
+  await assert.rejects(store.getState().saveEntity("task",task.id,{status:"done"}),/Access denied/);
+  assert.equal(store.getState().tasks[0].status,"in_progress");
+  assert.equal(store.getState().pendingEntities["task:task_test"],false);
+  global.fetch=async (url,opts)=>patchRequest({id:url.split("/").pop(),...JSON.parse(opts.body)});
+  await store.getState().saveEntity("project","proj_test",{status:"completed",progress:100});
+  await store.getState().saveEntity("note","note_test",{title:"New"});
+  assert.equal(store.getState().projects[0].progress,100);
+  assert.equal(store.getState().notes[0].title,"New");
+  api.setTokens("demo_spatial_jwt_token",null);
+  const demoTask=api.getCachedTasks()[0];
+  global.fetch=async()=>{throw new Error("Offline");};
+  await api.updateTask(demoTask.id,{status:"review",priority:"urgent"});
+  assert.equal(api.getCachedTasks()[0].status,"review");
+  assert.equal(JSON.parse(storage.get("orbit_local_state")).tasks[0].priority,"urgent");
+  await assert.rejects(api.updateTask("missing",{status:"done"}),/not found/i);
+  console.log("PASS: API PATCH, task/project/note synchronization, error propagation, pending cleanup, offline demo persistence");
+})().catch(err=>{console.error(err);process.exitCode=1;});

@@ -81,6 +81,8 @@ async def update_note(
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
 
+    await verify_workspace_access(note.workspace_id, current_user.id, db)
+
     update_data = note_in.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(note, field, value)

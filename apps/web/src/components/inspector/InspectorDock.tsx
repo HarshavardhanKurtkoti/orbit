@@ -1,185 +1,62 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, FolderGit2, CheckSquare, BookOpen, Target, ArrowUpRight } from "lucide-react";
-import { useWorkspaceStore } from "@/stores/workspace-store";
+import { motion } from "framer-motion";
+import { X, FolderGit2, CheckSquare, BookOpen, Target, Check, AlertCircle } from "lucide-react";
+import { useWorkspaceStore, SelectedEntity } from "@/stores/workspace-store";
 import { inspectorSheetVariants } from "@/motion";
-import { api } from "@/lib/api";
+
+const priorities = ["low", "medium", "high", "urgent"];
+const taskStatuses = ["todo", "in_progress", "review", "done"];
+const projectStatuses = ["planned", "in_progress", "completed", "on_hold"];
+const label = (value: string) => value === "todo" ? "To do" : value === "done" ? "Completed" : value.replace(/_/g, " ");
+const control = "w-full rounded-lg border border-[#334641] bg-[#0b1312] px-3 py-2 text-sm text-[#f1f5f4] focus:outline-none focus:ring-2 focus:ring-[#a7f3d0]/50 disabled:opacity-50";
+const caption = "block mb-1.5 text-xs font-medium text-[#b2c2be]";
 
 export function InspectorDock() {
-  const { selectedEntity, setSelectedEntity, isInspectorOpen, setInspectorOpen } =
-    useWorkspaceStore();
-
-  const [isEditing, setIsEditing] = useState(false);
-  const [editTitle, setEditTitle] = useState("");
-
+  const { selectedEntity, isInspectorOpen } = useWorkspaceStore();
   if (!isInspectorOpen || !selectedEntity) return null;
+  return <EntityEditor key={selectedEntity.type + ":" + selectedEntity.id} entity={selectedEntity}/>;
+}
 
-  const { type, id, data } = selectedEntity;
-
-  const handleStatusChange = async (newStatus: string) => {
-    try {
-      if (type === "task") {
-        await api.updateTask(id, { status: newStatus });
-        data.status = newStatus;
-      } else if (type === "project") {
-        await api.updateProject(id, { status: newStatus });
-        data.status = newStatus;
-      }
-    } catch (e) {
-      console.error(e);
-    }
+function EntityEditor({ entity }: { entity: SelectedEntity }) {
+  const { type, id } = entity;
+  const { tasks, projects, notes, saveEntity, pendingEntities, setSelectedEntity } = useWorkspaceStore();
+  const data = (type === "task" ? tasks : type === "project" ? projects : type === "note" ? notes : []).find(item => item.id === id) || entity.data;
+  const editable = type !== "goal";
+  const statusOptions = type === "task" ? taskStatuses : projectStatuses;
+  const busy = !!pendingEntities[type + ":" + id];
+  const [title, setTitle] = useState(data.title || "");
+  const detailKey = type === "note" ? "content" : "description";
+  const [details, setDetails] = useState(data[detailKey] || "");
+  const [feedback, setFeedback] = useState("");
+  const [error, setError] = useState("");
+  const dirty = title !== (data.title || "") || details !== (data[detailKey] || "");
+  const save = async (patch: Record<string, unknown>) => {
+    if (type === "goal" || busy) return;
+    setError(""); setFeedback("");
+    try { await saveEntity(type, id, patch); setFeedback("Saved"); }
+    catch (err) { setError(err instanceof Error ? err.message : "Unable to save changes. Please try again."); }
   };
-
-  const typeIcon = {
-    project: <FolderGit2 className="h-4 w-4 text-[#a7f3d0]" />,
-    task: <CheckSquare className="h-4 w-4 text-[#38bdf8]" />,
-    note: <BookOpen className="h-4 w-4 text-[#fbbf24]" />,
-    goal: <Target className="h-4 w-4 text-[#34d399]" />,
-  }[type] ?? null;
-
-  const typeBadgeColor = {
-    project: "bg-[#a7f3d0]/10 border-[#a7f3d0]/25 text-[#a7f3d0]",
-    task: "bg-[#38bdf8]/10 border-[#38bdf8]/25 text-[#38bdf8]",
-    note: "bg-[#fbbf24]/10 border-[#fbbf24]/25 text-[#fbbf24]",
-    goal: "bg-[#34d399]/10 border-[#34d399]/25 text-[#34d399]",
-  }[type] ?? "bg-[#15221e] border-[#202e2b] text-[#9aaba8]";
-
-  const statusOptions = type === "project"
-    ? ["planned", "in_progress", "completed", "on_hold"]
-    : ["todo", "in_progress", "done"];
-
-  return (
-    <AnimatePresence>
-      <motion.aside
-        variants={inspectorSheetVariants}
-        initial="hidden"
-        animate="visible"
-        exit="hidden"
-        className="w-80 glass-elevated border-l border-[#202e2b] flex flex-col z-20 shadow-2xl overflow-hidden bg-[#101918]"
-      >
-        {/* Top Highlight Line */}
-        <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#a7f3d0]/30 to-transparent pointer-events-none" />
-
-        {/* Inspector Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#202e2b]">
-          <div className="flex items-center gap-2">
-            {typeIcon}
-            <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-widest border ${typeBadgeColor}`}>
-              {type}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-[#6e807d] font-mono">#{id.slice(0, 7)}</span>
-            <button
-              onClick={() => {
-                setInspectorOpen(false);
-                setSelectedEntity(null);
-              }}
-              className="p-1 rounded text-[#9aaba8] hover:text-[#f1f5f4] hover:bg-[#15221e] transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Inspector Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* Entity Title */}
-          <div>
-            <label className="text-[10px] font-mono text-[#6e807d] uppercase tracking-widest block mb-1">
-              Title
-            </label>
-            {isEditing ? (
-              <input
-                autoFocus
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                className="w-full bg-[#0b1312] border border-[#202e2b] focus:border-[#a7f3d0] rounded-lg px-2.5 py-1 text-xs font-semibold text-[#f1f5f4] focus:outline-none"
-                onBlur={() => setIsEditing(false)}
-              />
-            ) : (
-              <div
-                className="group flex items-start gap-2 cursor-pointer"
-                onClick={() => {
-                  setEditTitle(data.title || "Untitled");
-                  setIsEditing(true);
-                }}
-              >
-                <span className="text-sm font-semibold text-[#f1f5f4] leading-snug">
-                  {data.title || "Untitled Entity"}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Status selector */}
-          {(type === "task" || type === "project") && (
-            <div>
-              <label className="text-[10px] font-mono text-[#6e807d] uppercase tracking-widest block mb-1.5">
-                Status
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {statusOptions.map((opt) => (
-                  <button
-                    key={opt}
-                    onClick={() => handleStatusChange(opt)}
-                    className={`px-2 py-1 rounded-md text-[10px] font-mono capitalize transition-colors ${
-                      data.status === opt
-                        ? "bg-[#a7f3d0]/15 text-[#a7f3d0] border border-[#a7f3d0]/30 font-medium"
-                        : "bg-[#0b1312] text-[#9aaba8] border border-[#202e2b] hover:text-[#f1f5f4]"
-                    }`}
-                  >
-                    {opt.replace("_", " ")}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Priority */}
-          {data.priority && (
-            <div>
-              <label className="text-[10px] font-mono text-[#6e807d] uppercase tracking-widest block mb-1">
-                Priority
-              </label>
-              <span className="text-xs font-mono text-[#f1f5f4] capitalize px-2 py-0.5 rounded bg-[#0b1312] border border-[#202e2b] inline-block">
-                {data.priority}
-              </span>
-            </div>
-          )}
-
-          {/* Description / Content preview */}
-          {(data.description || data.content) && (
-            <div>
-              <label className="text-[10px] font-mono text-[#6e807d] uppercase tracking-widest block mb-1">
-                Details
-              </label>
-              <p className="text-xs text-[#9aaba8] leading-relaxed bg-[#0b1312] p-2.5 rounded-lg border border-[#202e2b]">
-                {data.description || data.content}
-              </p>
-            </div>
-          )}
-
-          {/* Progress if present */}
-          {data.progress !== undefined && (
-            <div>
-              <div className="flex items-center justify-between text-[10px] font-mono text-[#6e807d] uppercase tracking-widest mb-1">
-                <span>Progress</span>
-                <span className="text-[#a7f3d0]">{data.progress}%</span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[#16221f] overflow-hidden">
-                <div
-                  className="h-full bg-[#a7f3d0] rounded-full transition-all duration-300"
-                  style={{ width: `${data.progress}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      </motion.aside>
-    </AnimatePresence>
-  );
+  const Icon = { task: CheckSquare, project: FolderGit2, note: BookOpen, goal: Target }[type];
+  return <motion.aside aria-label="Entity details" variants={inspectorSheetVariants} initial="hidden" animate="visible" className="w-80 max-w-[100vw] shrink-0 glass-elevated border-l border-[#202e2b] flex flex-col z-20 shadow-2xl overflow-hidden bg-[#101918] max-sm:absolute max-sm:inset-y-0 max-sm:right-0">
+    <header className="flex items-center justify-between px-4 py-3 border-b border-[#202e2b]">
+      <div className="flex items-center gap-2 text-[#a7f3d0]"><Icon size={17}/><span className="text-xs uppercase tracking-wider font-mono">{type} details</span></div>
+      <button type="button" aria-label="Close details" onClick={()=>setSelectedEntity(null)} className="p-2 rounded-lg hover:bg-[#15221e] text-[#b2c2be]"><X size={18}/></button>
+    </header>
+    <div className="flex-1 overflow-y-auto p-4 space-y-5">
+      {editable ? <form className="space-y-4" onSubmit={e=>{e.preventDefault(); if(title.trim()) void save({title:title.trim(),[detailKey]:details});}}>
+        <div><label htmlFor="entity-title" className={caption}>Title</label><input id="entity-title" className={control} value={title} onChange={e=>setTitle(e.target.value)} disabled={busy} required/></div>
+        <div><label htmlFor="entity-description" className={caption}>{type==="note"?"Content":"Description"}</label><textarea id="entity-description" rows={4} className={control+" resize-y"} value={details} onChange={e=>setDetails(e.target.value)} disabled={busy} placeholder="Add context…"/></div>
+        <button type="submit" disabled={!dirty||!title.trim()||busy} className="min-h-10 w-full rounded-lg bg-[#a7f3d0] text-[#10231e] font-medium text-sm disabled:opacity-40">Save details</button>
+      </form> : <><h2 className="text-sm font-semibold">{data.title||"Untitled"}</h2><p className="text-sm text-[#9aaba8]">{data.description||data.content}</p></>}
+      {(type==="task"||type==="project")&&<>
+        <div><label htmlFor="entity-status" className={caption}>Status</label><select id="entity-status" className={control+" capitalize"} value={data.status||statusOptions[0]} disabled={busy} onChange={e=>void save({status:e.target.value})}>{statusOptions.map(opt=><option key={opt} value={opt}>{label(opt)}</option>)}</select></div>
+        <div><label htmlFor="entity-priority" className={caption}>Priority</label><select id="entity-priority" className={control+" capitalize"} value={data.priority||"medium"} disabled={busy} onChange={e=>void save({priority:e.target.value})}>{priorities.map(opt=><option key={opt} value={opt}>{opt}</option>)}</select></div>
+        {type==="task"&&<div><label htmlFor="entity-due" className={caption}>Due date</label><input id="entity-due" type="date" className={control} disabled={busy} value={/^\d{4}-\d{2}-\d{2}/.test(data.due_date||"")?data.due_date.slice(0,10):""} onChange={e=>void save({due_date:e.target.value?e.target.value+"T00:00:00Z":null})}/></div>}
+        {type==="project"&&<div><label htmlFor="entity-progress" className={caption}>Progress (%)</label><input id="entity-progress" type="number" min={0} max={100} className={control} disabled={busy} key={data.progress} defaultValue={data.progress??0} onBlur={e=>{const value=e.target.valueAsNumber;if(Number.isFinite(value)&&value>=0&&value<=100&&value!==data.progress)void save({progress:value});}}/></div>}
+      </>}
+      <div aria-live="polite" className="min-h-5 text-xs">{busy?<span className="text-[#a7f3d0]">Saving changes…</span>:error?<span role="alert" className="flex gap-2 text-rose-300"><AlertCircle size={15} className="shrink-0"/>{error}</span>:feedback?<span className="flex gap-1.5 text-[#a7f3d0]"><Check size={15}/>{feedback}</span>:null}</div>
+    </div>
+  </motion.aside>;
 }
