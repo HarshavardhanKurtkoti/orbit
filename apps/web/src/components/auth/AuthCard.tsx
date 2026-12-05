@@ -2,20 +2,15 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
 import {
-  Compass,
   ArrowRight,
-  Lock,
-  Mail,
-  User,
+  Eye,
+  EyeOff,
   Sparkles,
-  CheckCircle2,
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { GlassButton } from "@/components/ui/GlassButton";
 
 interface AuthCardProps {
   initialMode?: "login" | "signup";
@@ -27,6 +22,7 @@ export function AuthCard({ initialMode = "login" }: AuthCardProps) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,266 +85,110 @@ export function AuthCard({ initialMode = "login" }: AuthCardProps) {
     }
   };
 
+  const isLogin = mode === "login";
+  const busy = loading || demoLoading;
+  const switchMode = () => {
+    setMode(isLogin ? "signup" : "login");
+    setError(null);
+    setShowPassword(false);
+  };
+  const fieldClass = "w-full rounded-xl border border-[#33434a] bg-[#0b1218] px-4 py-3 text-base sm:text-sm text-[#f1f5f4] placeholder:text-[#829397] outline-none transition-colors duration-150 focus:border-[#a7f3d0] focus:ring-2 focus:ring-[#a7f3d0]/20 disabled:opacity-60";
+  const focusClass = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a7f3d0]";
+
   return (
-    <div className="flex flex-col justify-between p-6 sm:p-10 lg:p-12 max-w-xl mx-auto w-full min-h-screen">
-      {/* Brand Header */}
-      <div className="flex items-center gap-3">
-        <div className="h-8 w-8 rounded-xl bg-[#15221e] border border-[#202e2b] flex items-center justify-center text-[#a7f3d0] shadow-md shadow-[#a7f3d0]/10">
-          <Compass className="h-4 w-4" />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-sm tracking-wider uppercase text-[#f1f5f4] font-semibold">
-            ORBIT SPATIAL OS
-          </span>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#15221e] border border-[#202e2b] text-[#a7f3d0]">
-            v0.1.0
-          </span>
-        </div>
+    <main className="relative h-screen h-[100dvh] overflow-y-auto overflow-x-hidden bg-[#080d10] text-[#f1f5f4]">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[760px] overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,#183d39_0%,transparent_65%)] opacity-70" />
+        <svg viewBox="0 0 1200 720" className="absolute left-1/2 top-0 w-[1200px] max-w-none -translate-x-1/2 opacity-40" fill="none">
+          <g stroke="#518b80" strokeWidth="0.8">
+            <ellipse cx="600" cy="210" rx="540" ry="150" transform="rotate(-15 600 210)" />
+            <ellipse cx="600" cy="210" rx="430" ry="240" transform="rotate(22 600 210)" />
+            <ellipse cx="600" cy="210" rx="340" ry="340" strokeDasharray="3 9" />
+            <ellipse cx="600" cy="210" rx="570" ry="310" />
+          </g>
+          <g fill="#a7f3d0">
+            <circle cx="133" cy="310" r="4" /><circle cx="996" cy="118" r="3" />
+            <circle cx="938" cy="435" r="4" /><circle cx="293" cy="95" r="2" />
+          </g>
+        </svg>
       </div>
 
-      {/* Main Glass Authentication Box */}
-      <div className="my-8 space-y-6">
-        {/* Animated Segmented Tabs */}
-        <div className="flex rounded-xl bg-[#101918] border border-[#202e2b] p-1 relative">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-            className={`flex-1 py-1.5 text-xs font-mono rounded-lg transition-all relative z-10 flex items-center justify-center gap-1.5 ${
-              mode === "login" ? "text-[#f1f5f4] font-medium" : "text-[#6e807d] hover:text-[#d6dedc]"
-            }`}
-          >
-            <span>Sign In</span>
-            {mode === "login" && (
-              <motion.div
-                layoutId="active-auth-pill"
-                className="absolute inset-0 rounded-lg bg-[#15221e] border border-[#a7f3d0]/30 -z-10 shadow-sm"
-                transition={{ type: "spring", stiffness: 450, damping: 35 }}
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMode("signup");
-              setError(null);
-            }}
-            className={`flex-1 py-1.5 text-xs font-mono rounded-lg transition-all relative z-10 flex items-center justify-center gap-1.5 ${
-              mode === "signup" ? "text-[#f1f5f4] font-medium" : "text-[#6e807d] hover:text-[#d6dedc]"
-            }`}
-          >
-            <span>Create Account</span>
-            {mode === "signup" && (
-              <motion.div
-                layoutId="active-auth-pill"
-                className="absolute inset-0 rounded-lg bg-[#15221e] border border-[#a7f3d0]/30 -z-10 shadow-sm"
-                transition={{ type: "spring", stiffness: 450, damping: 35 }}
-              />
-            )}
-          </button>
-        </div>
-
-        {/* Title & Subtitle */}
-        <div className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#f1f5f4]">
-            {mode === "login" ? "Sign in to your Universe" : "Initialize Spatial Account"}
-          </h1>
-          <p className="text-xs text-[#9aaba8]">
-            {mode === "login"
-              ? "Authenticate with enterprise JWT tokens or launch instant Demo Commander session."
-              : "Provision your personal isolated spatial universe with 3D coordinate graphs."}
-          </p>
-        </div>
-
-        {/* Error Callout */}
-        <AnimatePresence>
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.98 }}
-              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300 flex items-center gap-2 font-mono"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-              <span>{error}</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Auth Form */}
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <AnimatePresence initial={false}>
-            {mode === "signup" && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.2 }}
-                className="space-y-1 overflow-hidden"
-              >
-                <label className="text-[11px] font-mono text-[#9aaba8]">
-                  Display Name
-                </label>
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6e807d]" />
-                  <input
-                    type="text"
-                    required={mode === "signup"}
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Commander Alex Mercer"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#101918] border border-[#202e2b] text-xs text-[#f1f5f4] placeholder-[#6e807d] focus:outline-none focus:border-[#a7f3d0] focus:ring-1 focus:ring-[#a7f3d0]/30 transition-all"
-                  />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="space-y-1">
-            <label className="text-[11px] font-mono text-[#9aaba8]">
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6e807d]" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="commander@orbit.internal"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#101918] border border-[#202e2b] text-xs text-[#f1f5f4] placeholder-[#6e807d] focus:outline-none focus:border-[#a7f3d0] focus:ring-1 focus:ring-[#a7f3d0]/30 transition-all"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-mono text-[#9aaba8]">
-                Password
-              </label>
-              {mode === "login" && (
-                <span className="text-[10px] font-mono text-[#6e807d] hover:text-[#a7f3d0] cursor-pointer">
-                  Forgot?
-                </span>
-              )}
-            </div>
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6e807d]" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#101918] border border-[#202e2b] text-xs text-[#f1f5f4] placeholder-[#6e807d] focus:outline-none focus:border-[#a7f3d0] focus:ring-1 focus:ring-[#a7f3d0]/30 transition-all"
-              />
-            </div>
-          </div>
-
-          <GlassButton
-            type="submit"
-            variant="primary"
-            size="md"
-            className="w-full justify-center text-xs py-2.5 font-medium shadow-md shadow-[#34d399]/10"
-            disabled={loading || demoLoading}
-          >
-            {loading ? (
-              <span className="flex items-center gap-2">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                {mode === "login" ? "Authenticating..." : "Creating Account..."}
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                {mode === "login" ? "Sign In with Credentials" : "Initialize Orbit Account"}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </span>
-            )}
-          </GlassButton>
-        </form>
-
-        {/* Instant Access Divider */}
-        <div className="relative flex items-center justify-center">
-          <div className="border-t border-[#202e2b] w-full" />
-          <span className="bg-[#080d10] px-3 text-[10px] font-mono text-[#6e807d] uppercase tracking-wider relative">
-            or instant evaluation
-          </span>
-        </div>
-
-        {/* 1-Click Demo Commander Launcher */}
-        <button
-          type="button"
-          onClick={handleDemoLogin}
-          disabled={loading || demoLoading}
-          className="group w-full p-3 rounded-xl bg-[#101918] border border-[#202e2b] hover:border-[#a7f3d0]/50 text-xs font-mono text-[#d6dedc] hover:text-[#f1f5f4] flex items-center justify-between transition-all duration-200 shadow-sm hover:shadow-[#a7f3d0]/10"
-        >
+      <div className="relative mx-auto flex min-h-full max-w-7xl flex-col px-5 sm:px-10">
+        <header className="flex items-center justify-between gap-3 py-5 sm:py-7">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-lg bg-[#15221e] border border-[#202e2b] flex items-center justify-center text-[#a7f3d0] group-hover:bg-[#a7f3d0]/10 transition-colors">
-              <Sparkles className="h-3.5 w-3.5 text-[#a7f3d0]" />
-            </div>
-            <div className="text-left">
-              <div className="text-xs font-medium text-[#f1f5f4] group-hover:text-[#a7f3d0] transition-colors">
-                Launch Demo Commander Session
-              </div>
-              <div className="text-[10px] text-[#6e807d]">
-                1-click auto-provisioned admin account
-              </div>
-            </div>
+            <img src="/icon.svg" alt="" width="36" height="36" className="rounded-xl" />
+            <span className="text-lg font-semibold tracking-[0.18em]">ORBIT</span>
           </div>
-          {demoLoading ? (
-            <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#a7f3d0]" />
-          ) : (
-            <span className="text-[10px] text-[#a7f3d0] opacity-80 group-hover:opacity-100 flex items-center gap-1">
-              Connect <ArrowRight className="h-3 w-3" />
-            </span>
-          )}
-        </button>
+          <button type="button" disabled={busy} onClick={switchMode} className={`min-h-11 rounded-full border border-white/15 bg-[#101918]/80 px-4 text-sm font-medium transition-colors duration-150 hover:border-[#a7f3d0]/60 disabled:opacity-50 ${focusClass}`}>
+            {isLogin ? "Create account" : "Sign in"}
+          </button>
+        </header>
 
-        {/* Switch Mode Prompt */}
-        <div className="text-center text-xs text-[#9aaba8]">
-          {mode === "login" ? (
-            <span>
-              Don&apos;t have an account yet?{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("signup");
-                  setError(null);
-                }}
-                className="text-[#a7f3d0] hover:underline font-medium"
-              >
-                Create an Orbit account
-              </button>
-            </span>
-          ) : (
-            <span>
-              Already registered?{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("login");
-                  setError(null);
-                }}
-                className="text-[#a7f3d0] hover:underline font-medium"
-              >
-                Sign in to your account
-              </button>
-            </span>
-          )}
-        </div>
-      </div>
+        <div className="flex flex-1 flex-col items-center justify-center py-8 sm:py-12">
+          <div className="mb-7 text-center sm:mb-9">
+            <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-[#a7f3d0]">Your spatial workspace</p>
+            <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-5xl">Make room for your ideas.</h1>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#b3c4c1] sm:text-base">Connect knowledge, organize your work, and explore what comes next.</p>
+          </div>
 
-      {/* Footer Legal */}
-      <div className="flex items-center justify-between text-[11px] font-mono text-[#6e807d] border-t border-[#202e2b] pt-4">
-        <span>© 2026 Orbit Systems</span>
-        <div className="flex items-center gap-4">
-          <span className="hover:text-[#9aaba8] cursor-pointer">Terms</span>
-          <span className="hover:text-[#9aaba8] cursor-pointer">Privacy</span>
-          <span className="hover:text-[#9aaba8] cursor-pointer">Security</span>
+          <section aria-labelledby="auth-title" className="w-full max-w-[440px] rounded-[28px] border border-[#354749] bg-[#111c20]/95 p-6 shadow-[0_24px_80px_-24px_#000] sm:p-8">
+            <div className="mb-6">
+              <h2 id="auth-title" className="text-2xl font-semibold tracking-tight">{isLogin ? "Welcome back" : "Create your workspace"}</h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#a9b9b7]">{isLogin ? "Sign in to pick up where you left off." : "Start connecting your ideas with Orbit."}</p>
+            </div>
+
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+                <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-4">
+              {!isLogin && (
+                <div className="space-y-1.5">
+                  <label htmlFor="orbit-name" className="block text-sm font-medium">Display name</label>
+                  <input id="orbit-name" autoComplete="name" required disabled={busy} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Your name" className={fieldClass} />
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <label htmlFor="orbit-email" className="block text-sm font-medium">Email address</label>
+                <input id="orbit-email" type="email" autoComplete="email" required disabled={busy} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={fieldClass} />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="orbit-password" className="block text-sm font-medium">Password</label>
+                <div className="relative">
+                  <input id="orbit-password" type={showPassword ? "text" : "password"} autoComplete={isLogin ? "current-password" : "new-password"} required disabled={busy} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" className={`${fieldClass} pr-14`} />
+                  <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)} className={`absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#a9b9b7] hover:text-white ${focusClass}`}>
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {!isLogin && <p className="text-xs text-[#a9b9b7]">Use at least 6 characters.</p>}
+              </div>
+              <button type="submit" disabled={busy} className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#a7f3d0] px-4 py-3 text-sm font-semibold text-[#10231e] transition-colors duration-150 hover:bg-[#c3f9e0] disabled:cursor-not-allowed disabled:opacity-60 ${focusClass}`}>
+                {loading ? <><RefreshCw className="h-4 w-4 motion-safe:animate-spin" />{isLogin ? "Signing in…" : "Creating account…"}</> : <>{isLogin ? "Sign in" : "Create account"}<ArrowRight className="h-4 w-4" /></>}
+              </button>
+            </form>
+            <div className="my-5 flex items-center gap-3 text-xs text-[#a9b9b7]">
+              <span className="h-px flex-1 bg-[#33434a]" /> or explore first <span className="h-px flex-1 bg-[#33434a]" />
+            </div>
+            <button type="button" onClick={handleDemoLogin} disabled={busy} className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#40534f] px-4 py-3 text-sm font-medium transition-colors duration-150 hover:bg-[#203833] disabled:cursor-not-allowed disabled:opacity-60 ${focusClass}`}>
+              {demoLoading ? <RefreshCw className="h-4 w-4 motion-safe:animate-spin" /> : <Sparkles className="h-4 w-4 text-[#a7f3d0]" />}
+              {demoLoading ? "Launching demo…" : "Try the live demo"}
+            </button>
+            <p className="mt-3 text-center text-xs text-[#a9b9b7]">No account setup required for the demo.</p>
+          </section>
+          <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-[#a9b9b7]">
+            <span>AI-powered synthesis</span><span className="hidden sm:inline text-[#52766d]">·</span>
+            <span>Spatial knowledge graphs</span><span className="hidden sm:inline text-[#52766d]">·</span>
+            <span>Connected productivity</span>
+          </div>
         </div>
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 py-5 text-xs text-[#a9b9b7]">
+          <span>© 2026 Orbit Systems</span>
+          <span className="font-mono tracking-wide">SPATIAL OS / v0.1.0</span>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 }
